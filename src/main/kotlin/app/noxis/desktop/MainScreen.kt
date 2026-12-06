@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,17 +24,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.WindowState
 import app.iptv.tv.Channel
 import app.iptv.tv.Prog
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
-fun MainScreen(state: AppState, player: Player?) {
+fun MainScreen(state: AppState, player: Player?, windowState: WindowState) {
     val settings = state.settings
     var themeId by remember { mutableStateOf(settings.get("theme", "teal")) }
     val scheme = Schemes.byId(themeId)
@@ -91,8 +94,14 @@ fun MainScreen(state: AppState, player: Player?) {
                 .clip(RoundedCornerShape(8.dp)).background(Color.Black)) {
                 player?.let { p ->
                     val frame by p.frame.collectAsState()
-                    if (frame != null) Image(frame!!, null, Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop)
+                    if (frame != null) Image(frame!!, null, Modifier.fillMaxSize()
+                        .pointerInput(Unit) {
+                            detectTapGestures(onDoubleTap = {
+                                windowState.placement = if (windowState.placement == androidx.compose.ui.window.WindowPlacement.Fullscreen)
+                                    androidx.compose.ui.window.WindowPlacement.Floating
+                                else androidx.compose.ui.window.WindowPlacement.Fullscreen
+                            })
+                        }, contentScale = ContentScale.Crop)
                     else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text("Выберите канал", color = scheme.grayColor, fontSize = 16.sp)
                     }
@@ -105,6 +114,7 @@ fun MainScreen(state: AppState, player: Player?) {
                 Text(currentChannel()?.name ?: "Noxis IPTV", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.background(scheme.panelColor.copy(alpha = 0.75f), RoundedCornerShape(8.dp)).padding(10.dp, 6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TopButton("Пауза") { player?.pause() }
                     TopButton("Каналы") { panel = if (panel == Panel.Channels) Panel.None else Panel.Channels }
                     TopButton("Архив") { openArchive(currentChannel()) }
                     TopButton("Настройки") { panel = if (panel == Panel.Settings) Panel.None else Panel.Settings }

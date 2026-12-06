@@ -7,5 +7,5 @@ import androidx.compose.ui.window.WindowState
 @Composable
 fun DesktopApp(state: AppState, windowState: WindowState) {
     val holder = rememberPlayer()
-    MainScreen(state, holder.player)
+    MainScreen(state, holder.player, windowState)
 }
