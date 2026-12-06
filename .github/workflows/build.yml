@@ -1,0 +1,60 @@
+name: Build Windows EXE
+
+permissions:
+  contents: write
+
+on:
+  push:
+    branches: [main, master]
+    paths-ignore: ["**.md", "LICENSE"]
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Опубликовать релиз (иначе только собрать и проверить)"
+        type: boolean
+        default: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: gradle/actions/wrapper-validation@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Сборка
+        run: .\gradlew.bat build packageReleaseExe --no-daemon
+
+      - name: Контрольная сумма
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Recurse -Filter "Noxis IPTV Desktop-*.exe" |
+                 Where-Object { $_.FullName -like "*main-release*" } |
+                 Select-Object -First 1
+          if (-not $exe) { throw "EXE не найден" }
+          $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower()
+          "$hash  $($exe.Name)" | Out-File -Encoding ascii "$($exe.DirectoryName)\$($exe.Name).sha256"
+          "EXE_PATH=$($exe.FullName)" | Out-File -Encoding utf8 $env:GITHUB_ENV
+          "EXE_NAME=$($exe.Name)" | Out-File -Encoding utf8 $env:GITHUB_ENV
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: noxis-iptv-desktop-exe
+          path: |
+            build/compose/binaries/main-release/exe/*.exe
+            build/compose/binaries/main-release/exe/*.sha256
+
+      - name: Публикация релиза
+        if: github.event_name == 'push' || inputs.release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: Noxis IPTV Desktop ${{ github.run_number }}
+          files: |
+            build/compose/binaries/main-release/exe/*.exe
+            build/compose/binaries/main-release/exe/*.sha256
+          make_latest: true
