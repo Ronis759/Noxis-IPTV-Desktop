@@ -1,20 +1,11 @@
 package app.noxis.desktop
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.window.WindowState
-import java.awt.Frame
-import javax.swing.SwingUtilities
 
-/** Создаёт плеер после появления окна и рисует главный экран. */
+/** Плеер создаётся только при первом воспроизведении: без VLC приложение всё равно открывается. */
 @Composable
 fun DesktopApp(state: AppState, windowState: WindowState) {
-    val holder = rememberPlayer()
-    LaunchedEffect(Unit) {
-        SwingUtilities.invokeLater {
-            val f = Frame.getFrames().firstOrNull { it.isShowing }
-            if (f != null) holder.create(f)
-        }
-    }
-    holder.player?.let { MainScreen(state, it, windowState) }
+    MainScreen(state, player = null)
+    //归来: плеер подключается из PlayerHolder по кнопке воспроизведения
 }

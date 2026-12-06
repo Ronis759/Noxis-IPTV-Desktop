@@ -10,19 +10,27 @@
 - Архив: будущие сверху, текущая по центру, прошедшие снизу; цвета как в Android-версии
 - Напоминания на будущие передачи
 - Тёмные темы оформления, «жидкое стекло», анимации tvOS
-- Горячие клавиши: ← панели, → архив, Space пауза, F11 полноэкранный режим
+- Плеер на libVLC: HLS, MPEG-TS, RTSP, полноэкранный режим
 
 ## Сборка
 
 Нужен JDK 17 и Gradle (используется wrapper).
 
 ```
-gradlew.bat assemble
+gradlew.bat build
 ```
 
-Готовый установщик: `build\compose\binaries\main\app\release\`.
+## Портативная версия (без установки)
 
-## Запуск из IDE/Gradle
+```
+gradlew.bat createReleaseDistributable
+```
+
+Папка `build\compose\binaries\main-release\app\Noxis IPTV Desktop\` — полностью автономная:
+скопируйте её куда угодно и запустите `Noxis IPTV Desktop.exe`. Установка не требуется.
+GitHub Actions (`build.yml`) собирает и публикует именно портативный ZIP.
+
+## Запуск из Gradle
 
 ```
 gradlew.bat run
@@ -30,7 +38,9 @@ gradlew.bat run
 
 ## libVLC
 
-Плеер использует libVLC через VLCJ. Для работы нужна установленная VLC (https://www.videolan.org/vlc/) либо dll в `vlc/` рядом с исполняемым файлом. VLCJ ищет libVLC автоматически через `NativeDiscovery`.
+Плеер использует libVLC через VLCJ. Для воспроизведения нужна установленная VLC
+(https://www.videolan.org/vlc/). Без неё приложение открывается, но показывает сообщение
+«Для воспроизведения установите VLC».
 
 ## Настройки и данные
 

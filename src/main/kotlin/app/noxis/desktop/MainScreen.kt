@@ -1,12 +1,12 @@
 package app.noxis.desktop
 
+import androidx.compose.foundation.background
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -18,28 +18,20 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.SwingPanel
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.WindowState
 import app.iptv.tv.Channel
 import app.iptv.tv.Prog
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.awt.Color as AwtColor
-import java.awt.event.KeyEvent
 
-@OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun MainScreen(state: AppState, player: Player, windowState: WindowState) {
+fun MainScreen(state: AppState, player: Player?) {
     val settings = state.settings
     var themeId by remember { mutableStateOf(settings.get("theme", "teal")) }
     val scheme = Schemes.byId(themeId)
@@ -68,7 +60,10 @@ fun MainScreen(state: AppState, player: Player, windowState: WindowState) {
     val chListState = rememberLazyListState()
 
     fun currentChannel(): Channel? = state.current.value ?: channels.getOrNull(selectedChannel)
-    fun play(ch: Channel) { state.select(ch); player.play(ch.url); panel = Panel.None }
+    fun play(ch: Channel, start: Int = 0) {
+        if (player == null) { toast = "Плеер недоступен: установите VLC"; return }
+        state.select(ch); player.play(ch.url, start); panel = Panel.None
+    }
 
     fun openArchive(ch: Channel?) {
         if (ch == null) return
@@ -82,33 +77,24 @@ fun MainScreen(state: AppState, player: Player, windowState: WindowState) {
         }
     }
 
-    fun key(code: Int) {
-        when (code) {
-            KeyEvent.VK_LEFT -> if (panel != Panel.None) panel = Panel.None else panel = Panel.Channels
-            KeyEvent.VK_RIGHT -> if (panel == Panel.Archive) panel = Panel.None else openArchive(currentChannel())
-            KeyEvent.VK_ESCAPE -> if (panel != Panel.None) panel = Panel.None
-            KeyEvent.VK_SPACE -> player.pause()
-            KeyEvent.VK_F11 -> player.toggleFullscreen()
-            KeyEvent.VK_M -> sourceDialog = true
-        }
-    }
-
     MaterialTheme(colors = darkColors(
         primary = scheme.accentColor, primaryVariant = scheme.accentColor, secondary = scheme.accentColor,
         background = scheme.deepColor, surface = scheme.panelColor,
         onBackground = Color.White, onSurface = Color.White
     )) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colors.background)) {
-            SwingPanel(background = androidx.compose.ui.graphics.Color.Black,
-                modifier = Modifier.fillMaxSize(), factory = { player.canvas })
+            Box(Modifier.fillMaxSize().padding(start = 0.dp, top = 0.dp, end = 0.dp, bottom = 0.dp)) {
+                if (player != null) SwingPanel(background = Color.Black,
+                    modifier = Modifier.fillMaxSize(), factory = { player.canvas })
+                else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("Для воспроизведения установите VLC", color = scheme.grayColor, fontSize = 16.sp)
+                }
+            }
 
-            Row(
-                Modifier.align(Alignment.TopStart).padding(16.dp).fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(currentChannel()?.name ?: "Noxis IPTV",
-                    color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold,
+            Row(Modifier.align(Alignment.TopStart).padding(12.dp).fillMaxWidth().height(52.dp)
+                .background(scheme.panelColor.copy(alpha = 0.9f), RoundedCornerShape(8.dp)),
+                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(currentChannel()?.name ?: "Noxis IPTV", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.background(scheme.panelColor.copy(alpha = 0.75f), RoundedCornerShape(8.dp)).padding(10.dp, 6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TopButton("Каналы") { panel = if (panel == Panel.Channels) Panel.None else Panel.Channels }
@@ -118,14 +104,12 @@ fun MainScreen(state: AppState, player: Player, windowState: WindowState) {
                 }
             }
 
-            AnimatedVisibility(panel == Panel.Channels,
-                enter = slideInHorizontally { -it }, exit = slideOutHorizontally { -it },
+            AnimatedVisibility(panel == Panel.Channels, enter = slideInHorizontally { -it }, exit = slideOutHorizontally { -it },
                 modifier = Modifier.align(Alignment.CenterStart)) {
                 ChannelPanel(state, channels, scheme, glass, selectedChannel, chListState,
                     onSelect = { selectedChannel = it }, onPlay = { play(it) }, onArchive = { openArchive(it) })
             }
-            AnimatedVisibility(panel == Panel.Archive,
-                enter = slideInHorizontally { it }, exit = slideOutHorizontally { it },
+            AnimatedVisibility(panel == Panel.Archive, enter = slideInHorizontally { it }, exit = slideOutHorizontally { it },
                 modifier = Modifier.align(Alignment.CenterEnd)) {
                 ArchivePanel(state, guide, scheme, glass, progListState, selectedProg,
                     onSelect = { selectedProg = it },
@@ -133,17 +117,14 @@ fun MainScreen(state: AppState, player: Player, windowState: WindowState) {
                         val c = guide ?: return@ArchivePanel
                         val n = state.now()
                         when {
-                            p.s > n -> {
-                                val added = state.toggleReminder(c, p)
-                                toast = if (added) "Напоминание установлено: ${p.title}" else "Напоминание снято: ${p.title}"
-                            }
+                            p.s > n -> { val added = state.toggleReminder(c, p)
+                                toast = if (added) "Напоминание установлено: ${p.title}" else "Напоминание снято: ${p.title}" }
                             p.s <= n && n < p.e -> play(c)
-                            else -> { state.select(c); player.play(c.url, (p.s - state.now()).coerceAtLeast(0).toInt()); panel = Panel.None }
+                            else -> play(c, (p.s - state.now()).coerceAtLeast(0).toInt())
                         }
                     })
             }
-            AnimatedVisibility(panel == Panel.Settings,
-                enter = slideInHorizontally { it }, exit = slideOutHorizontally { it },
+            AnimatedVisibility(panel == Panel.Settings, enter = slideInHorizontally { it }, exit = slideOutHorizontally { it },
                 modifier = Modifier.align(Alignment.CenterEnd)) {
                 SettingsPanel(scheme, themeId, glass, tvos,
                     onTheme = { themeId = it; settings.set("theme", it) },
@@ -158,8 +139,6 @@ fun MainScreen(state: AppState, player: Player, windowState: WindowState) {
                         .background(scheme.cardColor.copy(alpha = 0.95f), RoundedCornerShape(10.dp))
                         .border(1.dp, scheme.strokeColor, RoundedCornerShape(10.dp)).padding(12.dp))
             }
-
-            Box(Modifier.fillMaxSize().focusable())
         }
     }
     if (sourceDialog) SourceDialog(sourceUrl, { sourceUrl = it }, {
@@ -206,9 +185,7 @@ private fun ChannelPanel(state: AppState, channels: List<Channel>, scheme: Schem
                         val progs = state.programs(ch); val at = state.liveIndex(progs)
                         progs.getOrNull(at)?.let { Text(it.title, color = scheme.grayColor, fontSize = 13.sp, maxLines = 1) }
                     }
-                    IconButton(onClick = { onArchive(ch) }) {
-                        Icon(Icons.Default.PlayArrow, null, tint = scheme.accentColor, modifier = Modifier.size(18.dp))
-                    }
+                    IconButton(onClick = { onArchive(ch) }) { Icon(Icons.Default.PlayArrow, null, tint = scheme.accentColor, modifier = Modifier.size(18.dp)) }
                 }
             }
         }
@@ -298,12 +275,10 @@ private fun SettingsPanel(scheme: Scheme, themeId: String, glass: Boolean, tvos:
 @Composable
 private fun SourceDialog(url: String, onUrl: (String) -> Unit, onSave: () -> Unit, onCancel: () -> Unit) {
     AlertDialog(onDismissRequest = onCancel, title = { Text("Источник плейлиста") },
-        text = {
-            Column {
-                Text("Ссылка http(s) или путь к локальному M3U файлу", fontSize = 13.sp)
-                OutlinedTextField(url, onUrl, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true)
-            }
-        },
+        text = { Column {
+            Text("Ссылка http(s) или путь к локальному M3U файлу", fontSize = 13.sp)
+            OutlinedTextField(url, onUrl, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true)
+        } },
         confirmButton = { Button(onSave) { Text("Загрузить") } },
         dismissButton = { TextButton(onCancel) { Text("Отмена") } })
 }
@@ -318,10 +293,9 @@ private fun hm(t: Long): String {
 
 private fun dateLabel(t: Long): String {
     val c = java.util.Calendar.getInstance().apply { timeInMillis = t * 1000 }
-    val n = java.util.Calendar.getInstance()
     fun day(x: java.util.Calendar) = x.get(java.util.Calendar.YEAR) * 10000 + x.get(java.util.Calendar.DAY_OF_YEAR)
     return when (day(c)) {
-        day(n) -> "сегодня"
+        day(java.util.Calendar.getInstance()) -> "сегодня"
         day(java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_YEAR, -1) }) -> "вчера"
         day(java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_YEAR, 1) }) -> "завтра"
         else -> "%02d.%02d".format(c.get(java.util.Calendar.DAY_OF_MONTH), c.get(java.util.Calendar.MONTH) + 1)
