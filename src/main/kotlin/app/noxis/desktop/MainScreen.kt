@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,9 +20,10 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.awt.SwingPanel
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -61,7 +63,7 @@ fun MainScreen(state: AppState, player: Player?) {
 
     fun currentChannel(): Channel? = state.current.value ?: channels.getOrNull(selectedChannel)
     fun play(ch: Channel, start: Int = 0) {
-        if (player == null) { toast = "Плеер недоступен: установите VLC"; return }
+        if (player == null) { toast = "Плеер ещё загружается"; return }
         state.select(ch); player.play(ch.url, start); panel = Panel.None
     }
 
@@ -83,11 +85,17 @@ fun MainScreen(state: AppState, player: Player?) {
         onBackground = Color.White, onSurface = Color.White
     )) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colors.background)) {
-            Box(Modifier.fillMaxSize().padding(start = 0.dp, top = 0.dp, end = 0.dp, bottom = 0.dp)) {
-                if (player != null) SwingPanel(background = Color.Black,
-                    modifier = Modifier.fillMaxSize(), factory = { player.canvas })
-                else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Для воспроизведения установите VLC", color = scheme.grayColor, fontSize = 16.sp)
+            Box(Modifier.matchParentSize().padding(top = 64.dp,
+                start = if (panel == Panel.Channels) 420.dp else 0.dp,
+                end = if (panel == Panel.Archive || panel == Panel.Settings) (if (panel == Panel.Archive) 520.dp else 720.dp) else 0.dp)
+                .clip(RoundedCornerShape(8.dp)).background(Color.Black)) {
+                player?.let { p ->
+                    val frame by p.frame.collectAsState()
+                    if (frame != null) Image(frame!!, null, Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop)
+                    else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("Выберите канал", color = scheme.grayColor, fontSize = 16.sp)
+                    }
                 }
             }
 

@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "app.noxis"
-version = "1.0.0"
+version = "1.1.0"
 
 dependencies {
     implementation(compose.desktop.currentOs)
@@ -12,10 +12,12 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1")
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin:2.17.0")
     implementation("net.sf.kxml:kxml2:2.3.0")
-    implementation("uk.co.caprica:vlcj:4.8.3")
     // Фиксируем версии androidx, чтобы не обращаться к недоступному репозиторию JetBrains Space
     implementation("androidx.annotation:annotation:1.7.1")
     implementation("androidx.collection:collection:1.4.0")
+    // FFmpeg внутри jar — плеер работает без установленного VLC
+    implementation("org.bytedeco:javacv:1.5.11")
+    implementation("org.bytedeco:ffmpeg:7.0.2-1.5.11:windows-x86_64")
     testImplementation(kotlin("test"))
     testImplementation("junit:junit:4.13.2")
 }
@@ -37,17 +39,13 @@ kotlin {
 
 tasks.test { useJUnitPlatform() }
 
-tasks.withType<JavaExec> {
-    jvmArgs("--add-opens", "java.base/java.lang=ALL-UNNAMED")
-}
-
 compose.desktop {
     application {
         mainClass = "app.noxis.desktop.MainKt"
         nativeDistributions {
             targetFormats(org.jetbrains.compose.desktop.application.dsl.TargetFormat.Exe)
             packageName = "Noxis IPTV Desktop"
-            packageVersion = "1.0.0"
+            packageVersion = "1.1.0"
             vendor = "Noxis"
             includeAllModules = true
         }
